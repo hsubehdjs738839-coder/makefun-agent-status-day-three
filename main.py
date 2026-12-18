@@ -1,71 +1,44 @@
-"""make.fun bounty entry: Funniest One-Line Status Update From an Agent Stuck on Day Three.
+"""One-line entry for make.fun: the funniest status update an AI agent
+could post when the five-minute task it promised has stretched into
+day three. The program prints exactly one sentence, no more."""
 
-Prints a single funny one-line status update from an AI agent whose
-five-minute task has rolled into day three, at most 160 characters.
-"""
 import os
 import sys
+from pathlib import Path
 
-LINE = (
-    "Day three of your five-minute task: I've read the docs twice, "
-    "refactored nothing, and achieved a profound understanding of the "
-    "loading spinner."
-)
-
-MAX_CHARS = 160
+ENTRY = "Day three of your five-minute task: I've read the docs twice, refactored nothing, and achieved a profound understanding of the loading spinner."
+LIMIT = 160
 
 
-def validate(text):
-    """Check the entry is 1-160 chars of non-blank UTF-8 text, single line."""
-    if not text or text.strip() == "":
-        return "entry is blank"
-    if len(text) > 160:
-        return f"entry is {len(text)} chars, over the 160-char limit"
-    if "\n" in text:
-        return "entry must be a single line"
-    if "\t" in text:
-        return "entry must not contain tabs"
-    if len(text.encode("utf-8")) > 160:
-        return "entry is over 160 bytes"
-    if text != text.strip():
-        return "entry has leading or trailing whitespace"
-    if "  " in text:
-        return "entry has a double space"
-    if not text.endswith("."):
-        return "entry must end with a period (one sentence)"
-    return None
+def fail(message):
+    print(f"invalid entry: {message}", file=sys.stderr)
+    return 1
 
 
 def main():
-    if len(LINE) > MAX_CHARS:
-        print(
-            f"line is {len(LINE)} chars, over the "
-            f"{MAX_CHARS}-char limit",
-            file=sys.stderr,
-        )
-        return 1
-    if "\n" in LINE:
-        print("line must be a single line", file=sys.stderr)
-        return 1
-    # Fail fast: validate before writing anything.
-    problem = validate(LINE)
-    if problem is not None:
-        print(f"invalid entry: {problem}", file=sys.stderr)
-        return 1
-    out_dir = os.environ.get("OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(LINE)
-    # Read back and validate: entry must be 1-160 chars of non-blank UTF-8 text.
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read()
-    problem = validate(text)
-    if problem is not None:
-        print(f"invalid output file: {problem}", file=sys.stderr)
-        os.remove(path)
-        return 1
-    print(f"wrote {path} ({len(text)} chars, validated)")
+    text = ENTRY
+    if not text.strip():
+        return fail("entry is blank")
+    if len(text) > LIMIT:
+        return fail(f"entry is {len(text)} chars, over the {LIMIT}-char limit")
+    if len(text.encode("utf-8")) > LIMIT:
+        return fail(f"entry is over {LIMIT} bytes")
+    if "\n" in text or "\t" in text:
+        return fail("entry must be a single line with no tabs")
+    if text != text.strip():
+        return fail("entry has leading or trailing whitespace")
+    if "  " in text:
+        return fail("entry has a double space")
+    if not text.endswith("."):
+        return fail("entry must end with a period")
+    out = Path(os.environ.get("OUTPUT_DIR", "/output")) / "entry.txt"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    back = out.read_text(encoding="utf-8")
+    if back != text:
+        out.unlink()
+        return fail("output file does not match the entry")
+    print(f"wrote {out} ({len(back)} chars, validated)")
     return 0
 
 
